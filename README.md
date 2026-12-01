@@ -39,9 +39,11 @@ Long names shrink to fit. "USA" is left off. Other countries print in capitals. 
 
 ## 3. Print
 
-1. Click **Test print** and print one page on plain paper: Letter size, scale 100, headers and footers off, two-sided off.
-2. Hold it against a label sheet in front of a window. The outlines should match the labels.
-3. Load a label sheet and click **Print** with the same settings.
+1. Mark an X on one side of a blank sheet of paper. Note which way the X faces and which edge goes into the printer first.
+2. Click **Test print** and print page 1 on that sheet: Letter size, scale 100, headers and footers off, two-sided off.
+3. See which side printed relative to the X. Now you know how to load the label sheet so you don't waste one.
+4. Hold the test page against a label sheet in front of a window. The outlines should match the labels.
+5. Load a label sheet the right way and click **Print** with the same settings.
 
 Printed half a sheet? Set **Skip first N labels** to start where you left off.
 
