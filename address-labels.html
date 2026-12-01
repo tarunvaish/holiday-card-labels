@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Address Labels</title>
+<!-- Fully offline: no external scripts, fonts, or network calls. Addresses never leave this computer. -->
+<style>
+  :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#f5f5f7; --accent:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  .controls { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .row { display:flex; flex-wrap:wrap; gap:16px; margin-bottom:14px; align-items:flex-end; }
+  label { font-size: 13px; font-weight:600; display:flex; flex-direction:column; gap:6px; }
+  select, input[type=number], textarea, input[type=file] { font: inherit; font-weight:400; font-size:14px; }
+  select, input[type=number] { padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  textarea { width:100%; min-height:70px; padding:8px; border:1px solid var(--line); border-radius:6px; }
+  button { font:inherit; font-size:14px; padding:9px 18px; border-radius:8px; border:0; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .status { font-size:13px; color:var(--muted); margin-top:8px; }
+  .tips { font-size:13px; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:16px; }
+  .tips b { color:var(--ink); }
+  .sheets { display:flex; flex-direction:column; align-items:center; gap:24px; padding: 8px 16px 48px; }
+  .sheet { width:8.5in; height:11in; background:#fff; position:relative; box-shadow:0 2px 12px rgba(0,0,0,.12); overflow:hidden; flex:none; }
+  .label { position:absolute; display:flex; flex-direction:column; justify-content:center; overflow:hidden;
+           font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height:1.18; color:#000; }
+  .label.outline { outline:1px dashed #c7c7cc; outline-offset:-1px; }
+  .label div { white-space:nowrap; overflow:hidden; text-overflow:clip; }
+  .label .name { font-weight:600; }
+  /* "Script" style: calligraphy name + small-caps address, centered (uses fonts built into macOS, no downloads) */
+  .label.script { text-align:center; align-items:center; line-height:1.15; }
+  .label.script div { overflow:visible; } /* script swashes extend past the text box */
+  .label.script .name { font-family: var(--script, "Snell Roundhand"), "Savoye LET", "Apple Chancery", cursive;
+                        font-weight:400; font-size:1.75em; line-height:1.1; margin-bottom:.05em; }
+  .label.script div:not(.name) { font-family: Copperplate, "Copperplate Gothic Light", "Optima", serif;
+                                 font-variant: small-caps; font-weight:300; font-size:.9em; letter-spacing:.02em; }
+  @media (max-width: 900px) { .sheets { zoom: .45; } }
+  @page { size: letter; margin: 0; }
+  @media print {
+    body { background:#fff; }
+    .controls { display:none; }
+    .sheets { padding:0; gap:0; zoom:1 !important; display:block; }
+    .sheet { box-shadow:none; page-break-after:always; break-after:page; }
+    .sheet:last-child { page-break-after:auto; break-after:auto; }
+    .label.outline { outline:none; }
+  }
+</style>
+</head>
+<body>
+<div class="controls">
+  <h1>Holiday card address labels</h1>
+  <p class="sub">Runs entirely on this computer. Nothing is uploaded anywhere.</p>
+
+  <div class="row">
+    <label>Address list (CSV): you can select more than one file
+      <input type="file" id="file" accept=".csv,text/csv" multiple>
+    </label>
+    <label>Label sheet
+      <select id="format">
+        <option value="5160">Avery 18260 / 5160 / 8160 · 1" × 2⅝" · 30 per sheet</option>
+        <option value="5163">Avery 5163 / 8163 · 2" × 4" · 10 per sheet</option>
+        <option value="5167">Avery 5167 / 8167 · ½" × 1¾" · 80 per sheet (return)</option>
+      </select>
+    </label>
+    <label>Skip first N labels
+      <input type="number" id="skip" min="0" value="0" style="width:90px">
+    </label>
+  </div>
+
+  <div class="row">
+    <label>Mode
+      <select id="mode">
+        <option value="recipients">Recipient labels (from CSV)</option>
+        <option value="return">Return-address labels (full sheet)</option>
+      </select>
+    </label>
+    <label>Style
+      <select id="style">
+        <option value="script:Snell Roundhand">Script · Snell Roundhand</option>
+        <option value="script:Savoye LET">Script · Savoye</option>
+        <option value="script:Apple Chancery">Script · Apple Chancery</option>
+        <option value="plain">Plain</option>
+      </select>
+    </label>
+    <label><span><input type="checkbox" id="outline" checked> Show label outlines on screen</span></label>
+  </div>
+
+  <div class="row" id="returnRow" style="display:none">
+    <label style="flex:1">Return address (one line per row)
+      <textarea id="returnAddr">The Example Family
+123 Your Street
+Your City, TX 00000</textarea>
+    </label>
+  </div>
+
+  <div class="row">
+    <button id="print">Print</button>
+    <button class="secondary" id="test">Test print (plain paper)</button>
+  </div>
+  <div class="status" id="status">Load your CSV to see the labels.</div>
+
+  <div class="tips">
+    <b>Before you print on label paper:</b> print one page on plain paper with <b>Scale = 100% / Actual size</b> and <b>headers &amp; footers off</b>.
+    Hold it over a label sheet against a window and check that the text sits inside the labels.
+    If you've already used part of a sheet, set <b>Skip first N labels</b>.
+    In the CSV, put <b>N</b> in the Include column to leave someone out without deleting them.
+  </div>
+</div>
+
+<div class="sheets" id="sheets"></div>
+
+<script>
+// Avery layouts in inches (US Letter)
+const FORMATS = {
+  "5160": { cols:3, rows:10, w:2.625, h:1.0,  top:0.5, left:0.1875,  hp:2.75,   vp:1.0, font:10, pad:0.12 },
+  "5163": { cols:2, rows:5,  w:4.0,   h:2.0,  top:0.5, left:0.15625, hp:4.1875, vp:2.0, font:14, pad:0.25 },
+  "5167": { cols:4, rows:20, w:1.75,  h:0.5,  top:0.5, left:0.28125, hp:2.0625, vp:0.5, font:6.5, pad:0.06 },
+};
+
+let recipients = [], notes = [];
+const $ = id => document.getElementById(id);
+
+function parseCSV(text) {
+  const rows = []; let row = [], field = "", q = false;
+  text = text.replace(/^﻿/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i+1] === "\n") i++;
+      row.push(field); rows.push(row); row = []; field = "";
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(v => v.trim() !== ""));
+}
+
+// Turn one CSV (contacts.csv, or a Google Form responses export) into address records.
+// Columns are recognized by keywords, so Google Form question titles work as-is.
+function toRecords(rows) {
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const col = (...words) => head.findIndex(h => words.some(w => h.includes(w)));
+  const ix = {
+    // "Street address (including APT number)" is the street column, not a second line
+    a2: head.findIndex(h => !/street/.test(h) && /address ?2|apt|unit|line 2/.test(h)),
+    city: col("city"),
+    state: col("state", "province", "region"),
+    zip: col("zip", "postal", "pin code", "pincode"),
+    country: col("country"),
+    include: col("include"),
+  };
+  ix.a1 = head.findIndex((h, i) => i !== ix.a2 && /address1|address 1|street|^address$|address line/.test(h));
+  ix.name = head.findIndex(h => /name|greeting|addressee/.test(h));
+  const get = (r, i) => (i >= 0 && r[i] ? r[i].trim() : "");
+  return rows.slice(1).map(r => ({
+    name: get(r, ix.name), a1: get(r, ix.a1), a2: get(r, ix.a2), city: get(r, ix.city),
+    state: get(r, ix.state), zip: get(r, ix.zip), country: get(r, ix.country),
+    skip: /^(n|no|0|false)$/i.test(get(r, ix.include)),
+  }));
+}
+
+function toRecipients(records) {
+  // Same household listed twice (e.g. in Contacts AND via the form, or two form submissions):
+  // keep the later one. Load contacts first, form responses second.
+  const kept = new Map(), merged = [];
+  const usable = records.filter(r => !r.skip && r.name && r.a1);
+  usable.forEach(r => {
+    // Same postal code + every number (house AND apt) + first street word, so neighbors
+    // in one building, or on different streets with the same house number, stay separate.
+    const addr = (r.a1 + " " + r.a2).toLowerCase();
+    const nums = (addr.match(/\d+/g) || []).join("-");
+    const word = (addr.match(/[a-z]{3,}/) || [""])[0];
+    const zip = r.zip.replace(/\s/g, "").toLowerCase();
+    const key = nums && zip ? [zip, nums, word].join("|") : (r.name + "|" + addr + "|" + zip).toLowerCase();
+    if (kept.has(key)) merged.push(kept.get(key).name + " → " + r.name);
+    kept.delete(key); kept.set(key, r);
+  });
+  const named = records.filter(r => r.name || r.a1);
+  notes = [];
+  const left = named.filter(r => r.skip).map(r => r.name);
+  const bad = named.filter(r => !r.skip && !(r.name && r.a1)).map(r => r.name || r.a1);
+  if (left.length) notes.push("Left out (N): " + left.join("; "));
+  if (bad.length) notes.push("MISSING name or street: " + bad.join("; "));
+  if (merged.length) notes.push("Same address, kept the later: " + merged.join("; "));
+  return [...kept.values()].map(r => {
+    const domestic = !r.country || /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i.test(r.country);
+    const cityLine = [r.city, [r.state, r.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    return [
+      { t: r.name, cls: "name" }, { t: r.a1 }, { t: r.a2 }, { t: cityLine },
+      { t: domestic ? "" : r.country.toUpperCase() },
+    ].filter(l => l.t);
+  });
+}
+
+function render() {
+  const f = FORMATS[$("format").value];
+  const perSheet = f.cols * f.rows;
+  const skip = Math.max(0, Math.min(perSheet - 1, parseInt($("skip").value) || 0));
+  let items;
+  if ($("mode").value === "return") {
+    const lines = $("returnAddr").value.split("\n").map(s => s.trim()).filter(Boolean)
+      .map((t, i) => ({ t, cls: i === 0 ? "name" : "" }));
+    items = Array(perSheet - skip).fill(lines);
+  } else items = recipients;
+
+  const host = $("sheets"); host.innerHTML = "";
+  if (!items.length) return;
+  let sheet, pos = skip;
+  items.forEach((lines, n) => {
+    if (n === 0 || pos >= perSheet) {
+      if (n !== 0) pos = 0;
+      sheet = document.createElement("div"); sheet.className = "sheet"; host.appendChild(sheet);
+    }
+    const r = Math.floor(pos / f.cols), c = pos % f.cols;
+    const el = document.createElement("div");
+    const [styleKind, scriptFont] = $("style").value.split(":");
+    el.className = "label" + ($("outline").checked ? " outline" : "") + (styleKind === "script" ? " script" : "");
+    if (scriptFont) el.style.setProperty("--script", `"${scriptFont}"`);
+    Object.assign(el.style, {
+      left: (f.left + c * f.hp) + "in", top: (f.top + r * f.vp) + "in",
+      width: f.w + "in", height: f.h + "in",
+      padding: styleKind === "script" ? `0 ${f.pad}in` : `0 ${f.pad}in 0 ${f.pad * 1.6}in`,
+      fontSize: f.font + "pt",
+    });
+    lines.forEach(l => { const d = document.createElement("div"); d.textContent = l.t; if (l.cls) d.className = l.cls; el.appendChild(d); });
+    sheet.appendChild(el);
+    // 1) Shrink any single line that is too wide. 2) Then shrink the whole label if it is too tall.
+    const textBox = d => { const g = document.createRange(); g.selectNodeContents(d); return g.getBoundingClientRect(); };
+    const innerRatio = (f.w - 2 * Math.max(f.pad, 0.06) - 0.06) / f.w;
+    const fitWidth = () => [...el.children].forEach(d => {
+      const max = el.getBoundingClientRect().width * innerRatio;
+      for (let i = 0; i < 40 && textBox(d).width > max; i++)
+        d.style.fontSize = parseFloat(getComputedStyle(d).fontSize) * 0.97 + "px";
+    });
+    fitWidth();
+    const tall = () => [...el.children].reduce((h, d) => h + d.getBoundingClientRect().height, 0)
+      > el.getBoundingClientRect().height * 0.92;
+    for (let i = 0; i < 30 && tall(); i++)
+      [...el.children].forEach(d => d.style.fontSize = parseFloat(getComputedStyle(d).fontSize) * 0.97 + "px");
+    pos++;
+  });
+  const sheets = host.children.length;
+  $("status").textContent = $("mode").value === "return"
+    ? `${items.length} return labels on 1 sheet.`
+    : `${items.length} recipients → ${sheets} sheet${sheets > 1 ? "s" : ""}.` +
+      (notes.length ? " " + notes.join(". ") + "." : "");
+}
+
+$("file").addEventListener("change", async e => {
+  // Contacts file(s) first, then form responses, so a form answer wins over an old contact address
+  const files = [...e.target.files].sort((a, b) => /respon|form/i.test(a.name) - /respon|form/i.test(b.name));
+  if (!files.length) return;
+  const records = [];
+  for (const f of files) {
+    const rows = parseCSV(await f.text());
+    if (rows.length > 1) records.push(...toRecords(rows));
+  }
+  if (!records.length) { $("status").textContent = "No address rows found in those files."; return; }
+  recipients = toRecipients(records); render();
+});
+["format","skip","mode","style","outline","returnAddr"].forEach(id => $(id).addEventListener("input", () => {
+  $("returnRow").style.display = $("mode").value === "return" ? "" : "none"; render();
+}));
+$("print").addEventListener("click", () => window.print());
+$("test").addEventListener("click", () => {
+  const was = $("outline").checked;
+  document.querySelectorAll(".label").forEach(l => l.style.outline = "1px solid #999");
+  window.print();
+  document.querySelectorAll(".label").forEach(l => l.style.outline = "");
+  $("outline").checked = was;
+});
+</script>
+</body>
+</html>

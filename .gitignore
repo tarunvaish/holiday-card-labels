@@ -1,0 +1,7 @@
+# Never commit real addresses
+*.csv
+!sample-addresses.csv
+*.vcf
+names.txt
+*.pdf
+.DS_Store
