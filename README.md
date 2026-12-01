@@ -21,7 +21,7 @@ Make a Google Form with these short-answer questions and send it to friends and 
 | Name on the envelope | Yes |
 | Street address (including apt) | Yes |
 | City | Yes |
-| State (2-letter code for US and Canada) | No |
+| State (2-letter code for US and Canada) | Yes |
 | ZIP / Postal code | Yes |
 | Country (leave blank if USA) | No |
 
